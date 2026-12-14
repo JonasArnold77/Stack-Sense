@@ -12,7 +12,7 @@ import '../../../stack/domain/models/stack_entry.dart';
 // Stage-Logik (geteilt zwischen Karte und GoalProgressScreen)
 // ---------------------------------------------------------------------------
 
-const _stageLabels = ['Gestartet', 'Aktiv', 'Wirkung', 'Erreicht'];
+const _stageLabels = ['Gestartet', 'Aktiv', 'Veränderung', 'Erreicht'];
 
 int stageForEntries(List<StackEntry> entries) {
   if (entries.isEmpty) return 1;

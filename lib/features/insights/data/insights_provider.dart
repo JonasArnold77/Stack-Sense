@@ -279,7 +279,7 @@ const _dimensionKeywords = <String, List<String>>{
   ],
   'Fokus': [
     'fokus', 'kognition', 'konzentration', 'gedächtnis', 'brain',
-    'nerven', 'focus', 'cognitive', 'mental',
+    'nerven', 'focus', 'cognitive', 'mental', 'gehirn',
   ],
   'Stimmung': [
     'stimmung', 'wohlbefinden', 'psyche', 'hormon', 'mood',

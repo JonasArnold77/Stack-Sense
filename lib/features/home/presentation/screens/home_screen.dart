@@ -5,7 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../settings/data/tenant_config_provider.dart';
-import '../../../settings/domain/models/feature_keys.dart';
+import '../../../../core/widgets/web_frame.dart';
+import '../nav_destinations.dart';
 
 /// Shell-Screen mit Bottom Navigation.
 /// Tabs: Heute | Stack | Insights | Profil
@@ -72,23 +73,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
   @override
   void didPopNext() => _setShellCovered(false);
 
-  int _selectedIndex(BuildContext context) {
-    final location = GoRouterState.of(context).uri.toString();
-    if (location.startsWith(AppRoutes.heute)) return 0;
-    if (location.startsWith(AppRoutes.stack)) return 1;
-    if (location.startsWith(AppRoutes.insights)) return 2;
-    if (location.startsWith(AppRoutes.profile)) return 3;
-    return 0;
-  }
+  int _selectedIndex(BuildContext context) =>
+      navIndexForLocation(GoRouterState.of(context).uri.toString());
 
   void _onTap(BuildContext context, int index, Set<int> disabledIndices) {
     if (disabledIndices.contains(index)) return;
-    switch (index) {
-      case 0: context.go(AppRoutes.heute);
-      case 1: context.go(AppRoutes.stack);
-      case 2: context.go(AppRoutes.insights);
-      case 3: context.go(AppRoutes.profile);
-    }
+    context.go(kNavDestinations[index].route);
   }
 
   @override
@@ -96,16 +86,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
     final selectedIndex = _selectedIndex(context);
     final tenantConfig = ref.watch(tenantConfigProvider);
     final disabledIndices = <int>{
-      if (!tenantConfig.featureEnabled(FeatureKeys.insights)) 2,
+      for (var i = 0; i < kNavDestinations.length; i++)
+        if (kNavDestinations[i].featureKey != null &&
+            !tenantConfig.featureEnabled(kNavDestinations[i].featureKey!))
+          i,
     };
 
     return Scaffold(
       body: widget.child,
-      bottomNavigationBar: _StackSenseNavBar(
-        selectedIndex: selectedIndex,
-        disabledIndices: disabledIndices,
-        onTap: (i) => _onTap(context, i, disabledIndices),
-      ),
+      // Im Desktop-Browser übernimmt die Seitenleiste (web_frame.dart) die
+      // Navigation — dort keine zweite Leiste am unteren Rand zeigen.
+      bottomNavigationBar: WebLayout.hasSidebar(context)
+          ? null
+          : _StackSenseNavBar(
+              selectedIndex: selectedIndex,
+              disabledIndices: disabledIndices,
+              onTap: (i) => _onTap(context, i, disabledIndices),
+            ),
     );
   }
 }
@@ -122,29 +119,6 @@ class _StackSenseNavBar extends StatelessWidget {
     required this.onTap,
     this.disabledIndices = const {},
   });
-
-  static const _items = [
-    _NavItem(
-      icon: Icons.home_outlined,
-      activeIcon: Icons.home_rounded,
-      label: 'Heute',
-    ),
-    _NavItem(
-      icon: Icons.layers_outlined,
-      activeIcon: Icons.layers_rounded,
-      label: 'Stack',
-    ),
-    _NavItem(
-      icon: Icons.insights_outlined,
-      activeIcon: Icons.insights_rounded,
-      label: 'Insights',
-    ),
-    _NavItem(
-      icon: Icons.person_outline_rounded,
-      activeIcon: Icons.person_rounded,
-      label: 'Profil',
-    ),
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -165,7 +139,7 @@ class _StackSenseNavBar extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: _items.asMap().entries.map((e) {
+            children: kNavDestinations.asMap().entries.map((e) {
               final index = e.key;
               final item = e.value;
               final isSelected = selectedIndex == index;
@@ -184,19 +158,8 @@ class _StackSenseNavBar extends StatelessWidget {
   }
 }
 
-class _NavItem {
-  final IconData icon;
-  final IconData activeIcon;
-  final String label;
-  const _NavItem({
-    required this.icon,
-    required this.activeIcon,
-    required this.label,
-  });
-}
-
 class _NavBarItem extends StatelessWidget {
-  final _NavItem item;
+  final NavDestination item;
   final bool isSelected;
   final bool isDisabled;
   final VoidCallback onTap;

@@ -47,7 +47,7 @@ class FoundationDetailSheet extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              'Deine grundlegende Gesundheitsbasis — Mängel hier zu vermeiden hat Priorität.',
+              'Deine Grundversorgung — eine ausreichende Nährstoffzufuhr steht hier an erster Stelle.',
               style: AppTextStyles.bodySmall.copyWith(color: AppColors.textSecondary),
             ),
             const SizedBox(height: AppConstants.spaceM),
@@ -58,7 +58,7 @@ class FoundationDetailSheet extends StatelessWidget {
                   if (baseline.isNotEmpty) ...[
                     _SectionHeader(
                       title: 'Allgemeine Basis',
-                      subtitle: 'Für praktisch jeden relevant — Mangel ist in der Allgemeinbevölkerung verbreitet.',
+                      subtitle: 'Für praktisch jeden relevant — die Zufuhr ist in der Bevölkerung häufig knapp.',
                     ),
                     const SizedBox(height: AppConstants.spaceS),
                     ...baseline.map((i) => Padding(

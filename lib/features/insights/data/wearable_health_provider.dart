@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:health/health.dart';
 
@@ -78,12 +79,18 @@ class WearableHealthState {
 /// je nach Health-Connect-Version auf dem Gerät verfügbar).
 class WearableHealthNotifier extends StateNotifier<WearableHealthState> {
   WearableHealthNotifier() : super(WearableHealthState()) {
-    _health.configure();
+    // Health Connect gibt es nur auf Android — im Browser fehlt das Plugin.
+    if (!kIsWeb) _health.configure();
   }
 
   final Health _health = Health();
 
   Future<void> connectAndFetch() async {
+    if (kIsWeb) {
+      state = state.copyWith(status: WearableConnectionStatus.healthConnectMissing);
+      return;
+    }
+
     state = state.copyWith(status: WearableConnectionStatus.connecting);
 
     final sdkStatus = await _health.getHealthConnectSdkStatus();

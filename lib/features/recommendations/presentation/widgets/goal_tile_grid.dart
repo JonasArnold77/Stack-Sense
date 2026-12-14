@@ -91,7 +91,7 @@ class GoalTileGrid extends StatelessWidget {
                         number: '3',
                         icon: Icons.verified_outlined,
                         text:
-                            'Grün = belegt · Gelb = Hinweise · Rot = unbewiesen',
+                            'Grün = belegt · Gelb = Hinweise · Rot = experimentell',
                       ),
                     ],
                   ),

@@ -40,7 +40,7 @@ const List<PhaseGoalDefinition> kPhaseGoalDefinitions = [
     id: 'exam',
     name: 'Prüfungsphase',
     description:
-        'Fokus, Konzentration und Stressresistenz für intensive Lernphasen stärken.',
+        'Lern- und Prüfungsphase mit langen Tagen am Schreibtisch und wenig Pausen.',
     icon: Icons.school_outlined,
     accentColor: Color(0xFF5C35CC), // Violett
     defaultDurationDays: 21, // 3 Wochen
@@ -49,7 +49,7 @@ const List<PhaseGoalDefinition> kPhaseGoalDefinitions = [
     id: 'travel',
     name: 'Reise & Jetlag',
     description:
-        'Zeitzonenwechsel abfedern und das Immunsystem für die Reise vorbereiten.',
+        'Reise mit Zeitzonenwechsel, ungewohntem Essen und verschobenem Schlafrhythmus.',
     icon: Icons.flight_outlined,
     accentColor: Color(0xFF00897B), // Teal
     defaultDurationDays: 14, // 2 Wochen
@@ -58,7 +58,7 @@ const List<PhaseGoalDefinition> kPhaseGoalDefinitions = [
     id: 'cold_season',
     name: 'Erkältungssaison',
     description:
-        'Immunabwehr gezielt für die kalte Jahreszeit aufbauen und stärken.',
+        'Kalte Jahreszeit mit wenig Sonne und viel Zeit in Innenräumen.',
     icon: Icons.health_and_safety_outlined,
     accentColor: Color(0xFFF57F17), // Amber
     defaultDurationDays: 60, // 2 Monate
@@ -67,7 +67,7 @@ const List<PhaseGoalDefinition> kPhaseGoalDefinitions = [
     id: 'work_stress',
     name: 'Stressige Arbeitsphase',
     description:
-        'Nervensystem, Energie und Schlaf bei hohem beruflichem Druck unterstützen.',
+        'Phase mit hohem beruflichem Druck, wenig Erholung und unruhigen Nächten.',
     icon: Icons.work_outline,
     accentColor: Color(0xFF1565C0), // Dark Blue
     defaultDurationDays: 30, // 1 Monat

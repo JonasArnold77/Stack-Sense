@@ -51,7 +51,7 @@ class AppConstants {
   // --- Evidence Level Labels ---
   static const String evidenceGreenLabel = 'Belegt';
   static const String evidenceYellowLabel = 'Hinweise';
-  static const String evidenceRedLabel = 'Unbewiesen';
+  static const String evidenceRedLabel = 'Experimentell';
 
   // --- Storage Keys ---
   static const String keyOnboardingComplete = 'onboarding_complete';

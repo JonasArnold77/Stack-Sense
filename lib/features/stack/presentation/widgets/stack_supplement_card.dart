@@ -435,7 +435,7 @@ class _SourceBadge extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Ziel-Chips: "Aktiv für" (primär) + "Wirkt auch bei" (sekundär)
+// Ziel-Chips: "Aktiv für" (primär) + "Weitere Bereiche" (sekundär, keine Wirkaussage)
 // ---------------------------------------------------------------------------
 
 // Farb-Lookup für Ziel-Chips (ohne externe Abhängigkeit).
@@ -515,7 +515,7 @@ class _GoalChipsRow extends StatelessWidget {
           if (secondary.isNotEmpty) ...[
             SizedBox(height: entry.goalIds.isEmpty ? 0 : AppConstants.spaceXS),
             Text(
-              'Wirkt auch bei',
+              'Weitere Bereiche',
               style: AppTextStyles.caption.copyWith(
                 color: AppColors.textTertiary,
                 fontWeight: FontWeight.w600,

@@ -39,9 +39,11 @@ const _kSections = [
   _SectionDef('Schlaf & Entspannung', Icons.bedtime_outlined,
       ['schlaf', 'entspannung', 'ruhe', 'nacht', 'sleep', 'melatonin', 'relax']),
   _SectionDef('Fokus & Energie', Icons.bolt_outlined,
-      ['fokus', 'energie', 'konzentration', 'kognition', 'mental', 'gehirn', 'brain']),
+      ['fokus', 'energie', 'müdigkeit', 'konzentration', 'kognition', 'mental', 'gehirn', 'brain']),
   _SectionDef('Sport & Regeneration', Icons.fitness_center_outlined,
       ['sport', 'regeneration', 'muskel', 'training', 'fitness', 'ausdauer', 'leistung', 'protein', 'kreatin']),
+  _SectionDef('Herz & Kreislauf', Icons.favorite_outline,
+      ['herz', 'blutdruck', 'blutfette', 'blutzucker', 'blut']),
   _SectionDef('Immunsystem', Icons.shield_outlined,
       ['immun', 'abwehr', 'infekt', 'erkältung', 'immunsystem']),
   _SectionDef('Gelenke & Knochen', Icons.accessibility_new_outlined,
@@ -516,7 +518,7 @@ class _EmptyStack extends StatelessWidget {
       title: 'Dein Stack ist leer',
       subtitle:
           'Dein Stack sind alle Supplements die du täglich nimmst — '
-          'übersichtlich mit Einnahmezeiten und Wirkungsanalyse.',
+          'übersichtlich mit Einnahmezeiten und Verlauf.',
       steps: [
         emptyStateStep(
           icon: Icons.search_outlined,
@@ -524,7 +526,7 @@ class _EmptyStack extends StatelessWidget {
         ),
         emptyStateStep(
           icon: Icons.verified_outlined,
-          label: 'Prüfe die Evidenz: Grün = belegt, Gelb = Hinweise, Rot = unbewiesen',
+          label: 'Prüfe die Evidenz: Grün = belegt, Gelb = Hinweise, Rot = experimentell',
         ),
         emptyStateStep(
           icon: Icons.add_circle_outline,

@@ -178,7 +178,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                       children: [
                         ...[
                           (Icons.verified_outlined, 'Nur mit echter Evidenz',
-                              'Grün = belegt, Gelb = Hinweise, Rot = unbewiesen'),
+                              'Grün = belegt, Gelb = Hinweise, Rot = experimentell'),
                           (Icons.person_outline, 'Personalisiert auf dich',
                               'Alter, Ziele, Erkrankungen, Jahreszeit'),
                           (Icons.notifications_none, 'Tägliche Begleitung',

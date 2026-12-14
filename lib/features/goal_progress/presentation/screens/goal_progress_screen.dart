@@ -328,7 +328,7 @@ class _StageProgress extends StatelessWidget {
   static const _stages = [
     (label: 'Gestartet', icon: Icons.flag_outlined),
     (label: 'Aktiv', icon: Icons.local_fire_department_outlined),
-    (label: 'Wirkung\nspürbar', icon: Icons.trending_up),
+    (label: 'Veränderung\nspürbar', icon: Icons.trending_up),
     (label: 'Ziel\nerreicht', icon: Icons.emoji_events_outlined),
   ];
 
@@ -505,7 +505,7 @@ class _ImprovementBanner extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   isPositive
-                      ? 'Messbare Verbesserung seit Beginn dieser Supplements'
+                      ? 'Deine Werte sind seit Beginn dieser Supplements gestiegen'
                       : 'Noch keine messbare Veränderung — bleib dran',
                   style: AppTextStyles.bodySmall
                       .copyWith(color: AppColors.textSecondary),

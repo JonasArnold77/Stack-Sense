@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>VitaShift – B2B-Clip</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: #091322; }
+  body { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; color: #fff; }
+  #stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
+
+  /* Hintergrund */
+  .bg { position: absolute; inset: 0; }
+  .bg { background: linear-gradient(135deg, #11233E 0%, #091322 70%); }
+  .blob { position: absolute; border-radius: 50%; filter: blur(110px); }
+  #blob1 { width: 900px; height: 900px; background: #1967FF; opacity: .30; }
+  #blob2 { width: 700px; height: 700px; background: #2C5BA2; opacity: .45; }
+  #blob3 { width: 600px; height: 600px; background: #10B981; opacity: 0; }
+  .grid { position: absolute; inset: 0; opacity: .07;
+    background-image: linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px);
+    background-size: 96px 96px; -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 0%, transparent 75%); }
+  .vignette { position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, transparent 45%, rgba(0,0,0,.45) 100%); }
+
+  /* Text */
+  .el { position: absolute; opacity: 0; will-change: transform, opacity; }
+  .center { left: 0; width: 1920px; text-align: center; }
+  .hero { font-size: 104px; font-weight: 700; letter-spacing: -3px; line-height: 1.05; }
+  .hero.dim { color: rgba(255,255,255,.55); }
+  .words { display: flex; justify-content: center; align-items: baseline; gap: 40px; font-size: 150px; font-weight: 800;
+    letter-spacing: -6px; line-height: 1; color: #7FB0FF; }
+  .inl { position: relative; }
+  .words .plain { font-size: 104px; font-weight: 700; letter-spacing: -3px; color: #fff; }
+  .kicker { font-size: 26px; font-weight: 600; letter-spacing: 6px; text-transform: uppercase; color: #7FB0FF; }
+  .title { font-size: 76px; font-weight: 700; letter-spacing: -2px; line-height: 1.08; width: 860px; }
+  .sub { font-size: 36px; line-height: 1.4; color: rgba(255,255,255,.78); width: 780px; }
+  .question { font-size: 78px; font-weight: 700; letter-spacing: -2px; }
+  .chips { display: flex; gap: 16px; }
+  .chip { font-size: 24px; font-weight: 600; padding: 12px 24px; border-radius: 999px;
+    background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.22); white-space: nowrap; }
+  .chip i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 10px; }
+  .note { font-size: 19px; color: rgba(255,255,255,.45); letter-spacing: .5px; }
+  .brandname { font-size: 120px; font-weight: 800; letter-spacing: -4px; }
+  .url { font-size: 34px; font-weight: 600; letter-spacing: 1px; color: #7FB0FF; }
+  .line { height: 4px; width: 120px; border-radius: 2px; background: #1967FF; }
+
+  /* Handy */
+  .phone { position: absolute; width: 418px; height: 872px; border-radius: 58px; padding: 14px;
+    background: linear-gradient(160deg, #2a3140, #0b0e14); opacity: 0;
+    box-shadow: 0 60px 120px rgba(0,0,0,.55), 0 0 0 2px rgba(255,255,255,.10) inset; will-change: transform, opacity; }
+  .screen { position: relative; width: 390px; height: 844px; border-radius: 46px; overflow: hidden; background: #B8D4F6; }
+  .screen img { position: absolute; left: 0; top: 0; width: 390px; display: block; will-change: transform, opacity; }
+  .screen .nav { position: absolute; left: 0; bottom: 0; width: 390px; height: 72px;
+    background-size: 390px 844px; background-position: bottom; }
+  .screen::after { content: ""; position: absolute; inset: 0; border-radius: 46px;
+    background: linear-gradient(115deg, rgba(255,255,255,.10) 0%, transparent 30%); pointer-events: none; }
+  .screen .top { position: absolute; left: 0; top: 0; width: 390px; background-size: 390px auto; background-position: top; }
+  .label { font-size: 22px; font-weight: 600; letter-spacing: 3px; text-transform: uppercase; color: rgba(255,255,255,.5); }
+
+  /* Empfehlungskarte als Großaufnahme */
+  .cardwrap { width: 358px; height: 700px; border-radius: 22px; overflow: hidden; transform-origin: top left;
+    box-shadow: 0 50px 110px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.18); background: #fff; }
+  .cardwrap img { position: absolute; left: -19px; top: -183px; width: 390px; display: block; }
+  .hl { border: 3px solid #1967FF; border-radius: 12px; box-shadow: 0 0 0 6px rgba(25,103,255,.22), 0 0 30px rgba(25,103,255,.45); }
+  .row { display: flex; gap: 24px; align-items: flex-start; width: 900px; }
+  .row b { display: block; font-size: 36px; font-weight: 700; letter-spacing: -.5px; }
+  .row span { display: block; font-size: 27px; color: rgba(255,255,255,.72); margin-top: 4px; }
+  .tick { flex: none; width: 48px; height: 48px; border-radius: 50%; background: #10B981; font-size: 28px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; margin-top: 4px; }
+  .flow { display: flex; align-items: center; gap: 22px; }
+  .step { font-size: 30px; font-weight: 700; padding: 18px 30px; border-radius: 18px; white-space: nowrap;
+    background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.25); }
+  .step.go { background: #1967FF; border-color: #1967FF; box-shadow: 0 0 40px rgba(25,103,255,.6); }
+  .arrow { font-size: 40px; color: #7FB0FF; }
+  /* Comic */
+  .shot { position: absolute; inset: 0; display: none; }
+  .shot svg { display: block; }
+  .pn { filter: drop-shadow(0 22px 34px rgba(0,0,0,.45)); }
+  .pill { text-align: center; font-size: 27px; font-weight: 700; padding: 14px 0; border-radius: 999px;
+    background: #1967FF; box-shadow: 0 12px 40px rgba(25,103,255,.55); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="bg"></div>
+  <div class="blob" id="blob1"></div>
+  <div class="blob" id="blob2"></div>
+  <div class="blob" id="blob3"></div>
+  <div class="grid"></div>
+  <div class="vignette"></div>
+
+  <!-- 2 · Logo (liegt unter dem Comic, der Zoom aufs Handy endet genau hier) -->
+  <img class="el" src="../../assets/images/logo_icon_only.png" style="left:877px; top:250px; height:200px"
+       data-in="11.2" data-out="15" data-anim="fade">
+  <div class="el center brandname" style="top:480px" data-in="12.35" data-out="15">VitaShift</div>
+  <div class="el center sub" style="top:650px; width:1920px" data-in="12.9" data-out="15">Die App, die aus Unsicherheit eine Entscheidung macht.</div>
+
+  <!-- 1 · Comic-Einstieg: vor dem Regal, ratlos – dann das Handy (Inhalt aus comic.js) -->
+  <div class="shot" id="shotA"></div>
+  <div class="shot" id="wipe" style="background:#fff"></div>
+  <div class="shot" id="shotB"></div>
+  <!-- Story-Szenen vor und nach dem Regal (Inhalt aus comic.js) -->
+  <div class="shot" id="st1"></div><div class="shot" id="st2"></div><div class="shot" id="st3"></div><div class="shot" id="st4"></div><div class="shot" id="st5"></div>
+
+  <!-- 3 · Basissupplementierung -->
+  <div class="el kicker" style="left:150px; top:250px" data-in="15.4" data-out="24.8">01 — Basissupplementierung</div>
+  <div class="el title" style="left:150px; top:310px" data-in="15.7" data-out="24.8">Die Basis: was zum eigenen Profil passt.</div>
+  <div class="el sub" style="left:150px; top:496px; width:1000px" data-in="16.2" data-out="24.8">Aus Alter, Geschlecht, Aktivität, Ernährung, Medikation und Jahreszeit entsteht die persönliche Grundversorgung.</div>
+  <div class="el pn" id="pn1" style="left:150px; top:700px" data-in="16.7" data-out="24.8" data-anim="pop" data-rot="-1.5"></div>
+  <div class="el label" style="left:670px; top:735px" data-in="17" data-out="24.8">Beispielprofil</div>
+  <div class="el chips" style="left:670px; top:785px; width:480px; flex-wrap:wrap" data-in="17.2" data-out="24.8">
+    <div class="chip">34 Jahre</div>
+    <div class="chip">Weiblich</div>
+    <div class="chip">Moderat aktiv</div>
+    <div class="chip">Mischkost</div>
+  </div>
+  <div class="phone" style="left:1230px; top:104px" data-in="15.6" data-out="24.8" data-from="right">
+    <div class="screen">
+      <img src="shots/vita-profile-recommendations-tall.png" data-scroll="-640" data-s0="18" data-s1="24">
+      <div class="top" style="height:161px; background-image:url(shots/vita-profile-recommendations-tall.png)"></div>
+      <div class="nav" style="height:86px; background-size:390px 1700px; background-image:url(shots/vita-profile-recommendations-tall.png)"></div>
+    </div>
+  </div>
+
+  <!-- 4 · Ziele & Phasenziele -->
+  <div class="phone" style="left:110px; top:150px" data-in="25.8" data-out="34.8" data-from="left" data-tilt="-5" data-scale="0.9">
+    <div class="screen">
+      <img src="shots/vita-phase-goals-tall.png" data-scroll="-150" data-s0="28" data-s1="34">
+    </div>
+  </div>
+  <div class="phone" style="left:400px; top:104px" data-in="25.4" data-out="34.8" data-from="left" data-tilt="3">
+    <div class="screen">
+      <img src="shots/vita-recommendations-tall.png" data-scroll="-330" data-s0="27.5" data-s1="34">
+      <div class="nav" style="background-image:url(shots/vita-recommendations.png)"></div>
+    </div>
+  </div>
+  <div class="el kicker" style="left:940px; top:250px" data-in="25.5" data-out="34.8">02 — Ziele &amp; Phasenziele</div>
+  <div class="el title" style="left:940px; top:310px" data-in="25.8" data-out="34.8">Was man gezielt optimieren will.</div>
+  <div class="el sub" style="left:940px; top:510px; width:820px" data-in="26.3" data-out="34.8">Dauerhafte Ziele wie Schlaf, Energie oder Fokus – und Phasenziele für Prüfungen, Wettkämpfe oder die Erkältungssaison.</div>
+  <div class="el pn" id="pn2a" style="left:940px; top:712px" data-in="27.0" data-out="34.8" data-anim="pop" data-rot="-1.5"></div>
+  <div class="el pn" id="pn2b" style="left:1228px; top:712px" data-in="27.5" data-out="34.8" data-anim="pop" data-rot="1"></div>
+  <div class="el pn" id="pn2c" style="left:1516px; top:712px" data-in="28.0" data-out="34.8" data-anim="pop" data-rot="-1"></div>
+
+  <!-- 5 + 6 · Empfehlungskarte (bleibt über beide Szenen stehen) -->
+  <div class="el cardwrap" style="left:1180px; top:110px" data-in="35.5" data-out="54.8" data-anim="card">
+    <img src="shots/vita-profile-recommendations-tall.png">
+    <div class="el hl" style="left:104px; top:50px; width:60px; height:34px" data-in="36.8" data-out="38.4" data-anim="fade"></div>
+    <div class="el hl" style="left:15px; top:123px; width:326px; height:42px" data-in="38.4" data-out="40" data-anim="fade"></div>
+    <div class="el hl" style="left:15px; top:193px; width:326px; height:146px" data-in="40" data-out="41.6" data-anim="fade"></div>
+    <div class="el hl" style="left:15px; top:371px; width:326px; height:130px" data-in="41.6" data-out="44.6" data-anim="fade"></div>
+    <div class="el hl" style="left:15px; top:626px; width:326px; height:56px" data-in="47.6" data-out="54.8" data-anim="fade"></div>
+  </div>
+
+  <div class="el" id="pn3" style="left:1625px; top:395px" data-in="37.4" data-out="44.8"></div>
+
+  <!-- 5 · Vertrauen -->
+  <div class="el kicker" style="left:150px; top:200px" data-in="35.4" data-out="44.8">03 — Vertrauen</div>
+  <div class="el title" style="left:150px; top:260px" data-in="35.7" data-out="44.8">Jede Empfehlung ist begründet.</div>
+  <div class="el row" style="left:150px; top:480px" data-in="36.8" data-out="44.8"><div class="tick">✓</div><div><b>Evidenz-Ampel</b><span>Belegt, Hinweise oder experimentell – offen ausgewiesen.</span></div></div>
+  <div class="el row" style="left:150px; top:590px" data-in="38.4" data-out="44.8"><div class="tick">✓</div><div><b>Passung zum Profil</b><span>Wie gut ein Supplement zur Person passt.</span></div></div>
+  <div class="el row" style="left:150px; top:700px" data-in="40" data-out="44.8"><div class="tick">✓</div><div><b>Persönliche Begründung</b><span>Warum genau dieses Supplement – verständlich erklärt.</span></div></div>
+  <div class="el row" style="left:150px; top:810px" data-in="41.6" data-out="44.8"><div class="tick">✓</div><div><b>Dosierung &amp; Einnahme</b><span>Konkrete Angaben statt Kleingedrucktem.</span></div></div>
+
+  <!-- 6 · Conversion -->
+  <div class="el kicker" style="left:150px; top:190px" data-in="45.4" data-out="54.8">04 — Conversion</div>
+  <div class="el title" style="left:150px; top:250px; width:900px" data-in="45.7" data-out="54.8">Aus Unsicherheit wird eine Kaufentscheidung.</div>
+  <div class="el pn" id="pn4a" style="left:150px; top:466px" data-in="46.6" data-out="54.8" data-anim="pop" data-rot="-1.5"></div>
+  <div class="el" id="ar4a" style="left:435px; top:563px" data-in="47.3" data-out="54.8" data-anim="fade"></div>
+  <div class="el pn" id="pn4b" style="left:494px; top:466px" data-in="47.4" data-out="54.8" data-anim="pop" data-rot="1"></div>
+  <div class="el" id="ar4b" style="left:779px; top:563px" data-in="48.1" data-out="54.8" data-anim="fade"></div>
+  <div class="el pn" id="pn4c" style="left:838px; top:466px" data-in="48.2" data-out="54.8" data-anim="pop" data-rot="-1"></div>
+  <div class="el sub" style="left:150px; top:748px; width:900px" data-in="48.9" data-out="54.8">Wer versteht, warum ein Produkt zu ihm passt, kauft aus Überzeugung – nicht auf Verdacht.</div>
+  <div class="el sub" style="left:150px; top:876px; width:900px; color:#fff; font-weight:600" data-in="49.8" data-out="54.8">Die Kaufoptionen liegen direkt an der Empfehlung.</div>
+  <div class="el pill" style="left:1150px; top:975px; width:490px" data-in="50.8" data-out="54.8">Hier könnte Ihr Sortiment stehen.</div>
+
+  <!-- 7 · Dranbleiben -->
+  <div class="el kicker" style="left:150px; top:200px" data-in="55.4" data-out="62">05 — Bindung</div>
+  <div class="el title" style="left:150px; top:260px" data-in="55.7" data-out="62">Und danach: dranbleiben.</div>
+  <div class="el sub" style="left:150px; top:380px; width:930px" data-in="56.2" data-out="62">Einnahmeplan, Check-ins und Wearables wie Smartwatches zeigen, ob sich etwas verändert. So folgt der Nachkauf.</div>
+  <div class="el chips" style="left:150px; top:590px" data-in="57" data-out="62">
+    <div class="chip">Einnahme-Kalender</div>
+    <div class="chip">Lagerbestand</div>
+    <div class="chip">Check-ins</div>
+    <div class="chip">Smartwatch</div>
+  </div>
+  <div class="el pn" id="pn5" style="left:150px; top:690px" data-in="57.0" data-out="62" data-anim="pop" data-rot="-1.5"></div>
+  <div class="phone" style="left:1090px; top:150px" data-in="55.9" data-out="62" data-from="right" data-tilt="-5" data-scale="0.9">
+    <div class="screen">
+      <img src="shots/vita-stack-tall.png" data-scroll="-160" data-s0="57" data-s1="61.5">
+      <div class="nav" style="background-image:url(shots/vita-stack.png)"></div>
+    </div>
+  </div>
+  <div class="phone" style="left:1370px; top:104px" data-in="55.5" data-out="62" data-from="right" data-tilt="3">
+    <div class="screen">
+      <img src="shots/vita-insights-tall.png" data-scroll="-22" data-s0="0" data-s1="0.1">
+      <div class="nav" style="background-image:url(shots/vita-insights.png)"></div>
+    </div>
+  </div>
+
+  <!-- 8 · Abschluss -->
+  <div class="el pn" id="pn6" style="left:120px; top:215px" data-in="62.6" data-out="99" data-anim="pop" data-rot="-2"></div>
+  <div class="el hero" style="left:990px; top:232px; font-size:88px; letter-spacing:-2.5px" data-in="68.3" data-out="99">Aus Suchenden<br>werden Käufer.</div>
+  <div class="el hero dim" style="left:990px; top:426px; font-size:88px; letter-spacing:-2.5px" data-in="70.6" data-out="99">Mit Vertrauen.</div>
+  <div class="el line" style="left:994px; top:578px" data-in="72.8" data-out="99" data-anim="fade"></div>
+  <img class="el" src="../../assets/images/logo_icon_only.png" style="left:990px; top:628px; height:110px"
+       data-in="73.0" data-out="99" data-anim="fade">
+  <div class="el" style="left:1100px; top:631px; font-size:84px; font-weight:800; letter-spacing:-2px"
+       data-in="73.0" data-out="99" data-anim="fade">VitaShift</div>
+  <div class="el sub" style="left:990px; top:790px" data-in="73.9" data-out="99">Ihr digitaler Supplement-Guide</div>
+
+  <!-- Hinweis -->
+  <div class="el note" id="note" style="left:150px; top:1010px" data-in="16" data-out="62" data-anim="fade">App-Ansichten mit Beispielprofil und Beispieldaten</div>
+
+  <div id="fadeout" style="position:absolute; inset:0; background:#000; opacity:0"></div>
+</div>
+
+<script src="comic.js"></script>
+<script>
+const DURATION = 104.8;
+// Das Video folgt der Sprecherstimme (voice.mjs). Die Kapitel behalten ihre eigene Zeit t;
+// WARP ordnet jeder Videozeit T die Kapitelzeit zu: Einstieg und Ausstieg laufen normal schnell,
+// die Standzeit dazwischen wird an die Länge des Sprechtexts angepasst.
+const WARP = [[0, 0.45], [13.4, 0.45], [20.4, 5.4], [25.0, 9.7], [36.9, 9.775], [38.3, 10.4], [43.3, 15.4]];
+[[43.3, 15.4, 10], [55.2, 25.4, 10], [61.8, 35.4, 10], [70.4, 45.4, 10], [78.5, 55.4, 7.2], [88.3, 62.6, 0]].forEach(([A, a, len], i, all) => {
+  if (!len) return; const D = all[i + 1][0] - A, head = Math.min(4, D - 1.5);
+  WARP.push([A + head, a + head], [A + D - 0.9, a + len - 0.9], [A + D, a + len]);
+});
+WARP.push([DURATION, 62.6 + DURATION - 88.3]);
+function warp(T) {
+  for (let i = 1; i < WARP.length; i++) if (T <= WARP[i][0]) { const [T0, t0] = WARP[i - 1], [T1, t1] = WARP[i]; return t0 + (t1 - t0) * (T - T0) / Math.max(1e-6, T1 - T0); }
+  return WARP[WARP.length - 1][1];
+}
+const clamp = (x) => Math.max(0, Math.min(1, x));
+const easeOut = (x) => 1 - Math.pow(1 - clamp(x), 4);
+const easeInOut = (x) => { x = clamp(x); return x < .5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3) / 2; };
+const backOut = (x) => { x = clamp(x); const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const num = (el, k, d) => el.dataset[k] === undefined ? d : parseFloat(el.dataset[k]);
+
+function renderAt(T) {
+  const t = warp(T); window.RT = T;
+  // Hintergrund: langsam wandernde Lichtflecken, grüner Akzent im Vertrauens-Teil
+  const brand = .6 * easeInOut((t - 35.5) / 1.5) * (1 - easeInOut((t - 44.5) / 1.5));
+  const b1 = document.getElementById('blob1'), b2 = document.getElementById('blob2'), b3 = document.getElementById('blob3');
+  b1.style.transform = `translate(${1100 + Math.sin(t * .21) * 260}px, ${-250 + Math.cos(t * .17) * 160}px)`;
+  b2.style.transform = `translate(${-200 + Math.cos(t * .19) * 220}px, ${520 + Math.sin(t * .23) * 140}px)`;
+  b3.style.transform = `translate(${1000 + Math.sin(t * .2) * 200}px, ${200 + Math.cos(t * .2) * 150}px)`;
+  b1.style.opacity = .30 * (1 - brand * .5);
+  b3.style.opacity = .40 * brand;
+
+  // Texte und Einzelelemente
+  for (const el of document.querySelectorAll('.el')) {
+    const pin = easeOut((t - num(el, 'in', 0)) / .9);
+    const pout = easeInOut((t - num(el, 'out', 99)) / .45);
+    const anim = el.dataset.anim || 'up';
+    el.style.opacity = pin * (1 - pout);
+    if (anim === 'up') el.style.transform = `translateY(${(1 - pin) * 46 - pout * 28}px)`;
+    if (anim === 'scale') el.style.transform = `scale(${.7 + .3 * pin - .05 * pout})`;
+    if (anim === 'pop') el.style.transform = `translateY(${(1 - pin) * 40 - pout * 28}px) rotate(${num(el, 'rot', 0)}deg) scale(${.86 + .14 * backOut((t - num(el, 'in', 0)) / .55)})`;
+    if (anim === 'card') el.style.transform = `translateY(${(1 - pin) * 90 - pout * 30 + Math.sin(T * 1.1) * 4}px) scale(1.2)`;
+  }
+
+  // Handys
+  for (const ph of document.querySelectorAll('.phone')) {
+    const tin = num(ph, 'in', 0), tout = num(ph, 'out', 99);
+    const pin = easeOut((t - tin) / 1.2);
+    const pout = easeInOut((t - tout) / .5);
+    const dir = ph.dataset.from === 'left' ? -1 : 1;
+    const tilt = num(ph, 'tilt', 0), scale = num(ph, 'scale', 1);
+    const float = Math.sin(T * 1.1 + tin) * 6;
+    ph.style.opacity = pin * (1 - pout);
+    ph.style.transform =
+      `translate(${dir * (1 - pin) * 260}px, ${(1 - pin) * 90 + float - pout * 40}px) ` +
+      `rotate(${tilt + dir * (1 - pin) * 7}deg) scale(${scale * (.92 + .08 * pin)})`;
+    for (const img of ph.querySelectorAll('img')) {
+      if (img.dataset.scroll !== undefined) {
+        const p = easeInOut((t - num(img, 's0', 0)) / (num(img, 's1', 1) - num(img, 's0', 0)));
+        img.style.transform = `translateY(${p * num(img, 'scroll', 0)}px)`;
+      }
+      if (img.dataset.fade0 !== undefined) {
+        img.style.opacity = easeInOut((t - num(img, 'fade0', 0)) / (num(img, 'fade1', 1) - num(img, 'fade0', 0)));
+      }
+    }
+  }
+
+  window.renderComic(t);
+  window.renderStory(T);
+  document.getElementById('fadeout').style.opacity = Math.max(1 - clamp(T / 0.6), clamp((T - (DURATION - 1.0)) / 1.0));
+}
+window.renderAt = renderAt;
+window.DURATION = DURATION;
+
+// Im Browser geöffnet: in Echtzeit abspielen (?t=12 zeigt ein Standbild)
+const fixed = new URLSearchParams(location.search).get('t');
+if (fixed !== null) renderAt(parseFloat(fixed));
+else if (!navigator.webdriver) {
+  const start = performance.now();
+  (function loop() { renderAt(((performance.now() - start) / 1000) % DURATION); requestAnimationFrame(loop); })();
+}
+</script>
+</body>
+</html>

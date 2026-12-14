@@ -7,7 +7,13 @@ import os
 
 from models.profile import RecommendationRequest
 from models.recommendation import RecommendationResponse, SupplementRecommendation, ProductLink, SynergyResponse, CombinationCheckResponse
-from services.claude_service import ClaudeService
+from services.claude_service import ClaudeService, finalize_explanation
+from services import health_claims
+
+
+def _clean_notes(items: list[dict]) -> list[dict]:
+    """Kurze Hinweise (Produkte, Lebensmittel) dürfen keine Wirkaussage enthalten — siehe health_claims."""
+    return [{**i, "note": health_claims.sanitize_hint(i.get("note"))} for i in items]
 from services.pubmed_service import PubMedService
 from services.vector_service import search_supplements, get_precomputed_supplement_info_single
 
@@ -152,7 +158,10 @@ async def explain_supplement(request: ExplainRequest) -> dict:
     supp_id = request.supplement_name.lower().strip().replace(" ", "-").replace("_", "-")
     precomputed = await asyncio.to_thread(get_precomputed_supplement_info_single, supp_id)
     if precomputed and precomputed.get("simple_explanation"):
-        return {"explanation": precomputed["simple_explanation"]}
+        # Vorberechnete Texte stammen aus der Zeit vor der Claim-Prüfung — beim Ausliefern prüfen.
+        return {"explanation": finalize_explanation(
+            precomputed["simple_explanation"], request.supplement_name, request.substance_name,
+        )}
 
     try:
         explanation = await claude_service.get_simple_explanation(
@@ -183,7 +192,7 @@ async def get_products(request: ProductsRequest) -> dict:
             substance_name=request.substance_name,
             categories=request.categories,
         )
-        return {"products": [l.model_dump() for l in links]}
+        return {"products": _clean_notes([l.model_dump() for l in links])}
     except Exception as e:
         logger.error(f"Produkt-Suche Fehler: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail="Produkte konnten nicht geladen werden")
@@ -208,7 +217,7 @@ async def get_food_sources(request: FoodSourcesRequest) -> dict:
     entry = _SUPPLEMENT_DB.get(supp_id)
     if entry and entry.get("food_sources"):
         logger.info(f"food-sources: DB-Treffer fuer '{supp_id}'")
-        return {"sources": entry["food_sources"]}
+        return {"sources": _clean_notes(entry["food_sources"])}
 
     # 2. Substance-Name versuchen
     if request.substance_name:
@@ -216,13 +225,13 @@ async def get_food_sources(request: FoodSourcesRequest) -> dict:
         entry = _SUPPLEMENT_DB.get(substance_id)
         if entry and entry.get("food_sources"):
             logger.info(f"food-sources: DB-Treffer via Substance fuer '{substance_id}'")
-            return {"sources": entry["food_sources"]}
+            return {"sources": _clean_notes(entry["food_sources"])}
 
     # 3. Vorberechnete Daten versuchen (siehe scripts/precompute_recommendations.py)
     precomputed = await asyncio.to_thread(get_precomputed_supplement_info_single, supp_id)
     if precomputed and precomputed.get("food_sources"):
         logger.info(f"food-sources: Precompute-Treffer fuer '{supp_id}'")
-        return {"sources": precomputed["food_sources"]}
+        return {"sources": _clean_notes(precomputed["food_sources"])}
 
     # 4. Fallback Claude (nur fuer unbekannte Supplements)
     logger.info(f"food-sources: Kein DB-Treffer fuer '{supp_id}' -- Claude-Fallback")
@@ -231,7 +240,7 @@ async def get_food_sources(request: FoodSourcesRequest) -> dict:
             supplement_name=request.supplement_name,
             substance_name=request.substance_name,
         )
-        return {"sources": sources}
+        return {"sources": _clean_notes(sources)}
     except Exception as e:
         logger.error(f"Food-Sources Fehler: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail="Lebensmittelquellen konnten nicht geladen werden")

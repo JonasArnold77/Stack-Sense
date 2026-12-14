@@ -2361,7 +2361,7 @@
           "note": "1 Tasse — geringe Dosierung"
         },
         {
-          "food": "Nur als Extrakt wirksam",
+          "food": "Nur als Extrakt erhältlich",
           "note": "Dosierung aus Tee zu niedrig"
         }
       ]
@@ -2459,7 +2459,7 @@
           "note": "2g Pulver — low dosage"
         },
         {
-          "food": "Nur als Extrakt wirksam",
+          "food": "Nur als Extrakt erhältlich",
           "note": "Standardisierter Extrakt nötig"
         }
       ]
@@ -2673,7 +2673,7 @@
         },
         {
           "food": "Kaum durch Lebensmittel deckbar",
-          "note": "Supplement für Wirkdosis nötig"
+          "note": "Übliche Mengen nur als Supplement"
         }
       ]
     },
@@ -2871,7 +2871,7 @@
         },
         {
           "food": "Kaum direkt aufnehmbar",
-          "note": "Supplement für Wirkung nötig"
+          "note": "Übliche Mengen nur als Supplement"
         }
       ]
     },
@@ -3073,7 +3073,7 @@
           "note": "Geringe Wirkstoffdosis"
         },
         {
-          "food": "Nur als Extrakt wirksam",
+          "food": "Nur als Extrakt erhältlich",
           "note": "Standardisierter Silymarin-Extrakt"
         }
       ]
@@ -3369,8 +3369,8 @@
           "note": "Geringe Konzentration"
         },
         {
-          "food": "Nur als Extrakt wirksam",
-          "note": "Wirkdosis nur per Supplement"
+          "food": "Nur als Extrakt erhältlich",
+          "note": "Übliche Mengen nur als Supplement"
         }
       ]
     },

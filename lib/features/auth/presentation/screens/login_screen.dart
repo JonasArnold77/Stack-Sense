@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -212,6 +213,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           : const Text('Anmelden'),
                     ),
 
+                    // Google-Login ist im Cognito-Pool (noch) nicht für die
+                    // Web-App eingerichtet — im Browser ausblenden statt einen
+                    // Button zu zeigen, der nur einen Fehler liefert.
+                    if (!kIsWeb) ...[
                     const SizedBox(height: AppConstants.spaceM),
 
                     // Divider
@@ -244,6 +249,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
                     ),
+                    ],
 
                     const SizedBox(height: AppConstants.spaceXL),
 

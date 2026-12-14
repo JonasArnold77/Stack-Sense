@@ -8,7 +8,7 @@ import '../../data/same_goal_repeat_provider.dart';
 
 String _repeatMessage(SameGoalRepeat r) =>
     'Du hast bereits ${r.count} Supplements für "${r.goal}" hinzugefügt. '
-    'Es wird empfohlen, erst einmal auf die Wirkung zu warten, bevor du weitere ergänzt.';
+    'Beobachte am besten erst einige Wochen, wie es dir damit geht, bevor du weitere ergänzt.';
 
 /// Dauerhafter Hinweis im Stack-Screen — ein Kärtchen pro Problemfeld/
 /// Phasenziel, das die Schwelle erreicht hat (siehe pendingSameGoalRepeatsProvider).

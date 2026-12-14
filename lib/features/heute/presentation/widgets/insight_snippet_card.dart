@@ -89,9 +89,8 @@ class _InsightSnippetRow extends StatelessWidget {
     };
     final changeStr =
         '+${insight.changePercent.toStringAsFixed(0)}%';
-    final titleText = insight.isGrouped
-        ? '${insight.supplementName} wirken'
-        : '${insight.supplementName} wirkt';
+    // Eigene Beobachtung, keine Wirkaussage über das Supplement
+    final titleText = 'Seit ${insight.supplementName}';
 
     return Container(
       margin: const EdgeInsets.only(bottom: AppConstants.spaceS),
@@ -188,9 +187,8 @@ class InsightSnippetCard extends StatelessWidget {
         '${best.changePercent >= 0 ? '+' : ''}${best.changePercent.toStringAsFixed(0)}%';
 
     // Plural-korrekte Formulierung für Gruppen
-    final titleText = best.isGrouped
-        ? '${best.supplementName} wirken'
-        : '${best.supplementName} wirkt';
+    // Eigene Beobachtung, keine Wirkaussage über das Supplement
+    final titleText = 'Seit ${best.supplementName}';
 
     return Container(
       padding: const EdgeInsets.all(AppConstants.spaceL),

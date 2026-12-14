@@ -22,6 +22,7 @@ from services.vector_service import (
 from services.rxnorm_service import RxNormService
 from services.claude_json import extract_json as _extract_json
 from database import recommendation_cache_repository as _cache_repo
+from services import health_claims
 
 logger = logging.getLogger(__name__)
 
@@ -101,6 +102,9 @@ def _cache_key(
             "limit": limit,
             "exclude": sorted(exclude_ids),
         }
+    # Versionsmarke: seit v2 stammen Wirkaussagen nur noch aus der EU-Liste (services/health_claims.py).
+    # Ältere Cache-Einträge enthalten frei formulierte Aussagen und dürfen nicht mehr ausgeliefert werden.
+    relevant["texts"] = "eu-claims-v2"
     raw = json.dumps(relevant, ensure_ascii=False, sort_keys=True)
     return hashlib.md5(raw.encode()).hexdigest()
 
@@ -146,7 +150,7 @@ _BKOMPLEX = SupplementRecommendation(
     name="Vitamin B-Komplex",
     substance_name="B1, B2, B3, B5, B6, B7, B9, B12",
     evidence_level=EvidenceLevel.green,
-    evidence_reason="Alle B-Vitamine gut erforscht — sinnvoll wenn mehrere niedrig sind.",
+    evidence_reason=health_claims.LISTED_REASON,
     dosage="1 Kapsel täglich",
     intake_time="Morgens",
     intake_hint="Zum Frühstück — B-Vitamine wasserlöslich",
@@ -154,7 +158,7 @@ _BKOMPLEX = SupplementRecommendation(
     interaction_severity=InteractionSeverity.none,
     supplement_type=SupplementType.group,
     enthaltene_wirkstoffe=["B1", "B2", "B3", "B5", "B6", "B7", "B9", "B12"],
-    categories=["Energie", "Nervensystem", "Immunsystem"],
+    categories=["Energie", "Nervensystem", "Immunsystem"],  # je eine zugelassene Angabe (B-Vitamine)
 )
 
 
@@ -307,23 +311,6 @@ def _build_pubmed_context(studies: list[dict]) -> str:
     return "\n".join(lines)
 
 
-_PITCH_MAX_CHARS = 320
-
-
-def _truncate_pitch(text: str) -> str:
-    """Kürzt den Pitch-Text an der letzten vollständigen Satzgrenze vor _PITCH_MAX_CHARS.
-    Niemals mitten in einem Satz abschneiden."""
-    if len(text) <= _PITCH_MAX_CHARS:
-        return text
-    window = text[:_PITCH_MAX_CHARS]
-    # Letzte Satzgrenze (. ! ?) innerhalb des Fensters suchen
-    for i in range(len(window) - 1, 40, -1):
-        if window[i] in ".!?" and (i + 1 >= len(window) or window[i + 1] == " "):
-            return window[:i + 1]
-    # Fallback: letztes vollständiges Wort, kein harter Schnitt
-    return window.rsplit(" ", 1)[0].rstrip(".,;:—–-") + "."
-
-
 SYSTEM_PROMPT = """Du bist StackSense, ein evidenzbasierter Supplement-Berater.
 
 DEINE AUFGABE:
@@ -349,23 +336,28 @@ WICHTIGE REGELN:
    - "red": Kaum oder keine belastbare Evidenz beim Menschen
 3. Berücksichtige ALLE Profilparameter: Alter, Geschlecht, Erkrankungen, Medikamente, Jahreszeit, Sport
 4. Wechselwirkungen: Nutze AUSSCHLIESSLICH die Daten aus der Supplement-DB — erfinde keine
-5. FORMULIERUNGSREGELN (HWG-konform — sehr wichtig):
-   - Keine direkten Wirkungsbehauptungen ("senkt Cortisol", "stärkt das Immunsystem", "verbessert den Schlaf")
-   - Beschreibe stattdessen was Studien beobachtet haben: "In Studien berichteten Teilnehmer von...", "RCTs zeigen...", "Studien deuten auf... hin"
-   - Persönlich und verständlich formulieren — aber immer aus Studienperspektive: "In Studien mit Schlafschwierigkeiten zeigte Magnesium in mehreren RCTs messbare Verbesserungen"
-   - Kein Imperativ der Wirkungen verspricht ("schläfst du besser", "wachst erholt auf")
-   - Erlaubt: Mangelaussagen ("Im Winter haben 70% der Deutschen zu wenig Vitamin D") und neutrale Studienbeschreibungen
+5. FORMULIERUNGSREGELN (Health-Claims-Verordnung — zwingend):
+   - Du schreibst KEINE Wirkaussagen. Aussagen darüber, was ein Stoff im Körper bewirkt, ergänzt das System
+     selbst aus der Liste der in der EU zugelassenen Angaben (VO (EU) Nr. 432/2012). Alles was du dazu
+     schreibst, wird gelöscht.
+   - Verboten in JEDEM Textfeld: Wirkung, Nutzen oder Effekt ("verbessert", "fördert", "stärkt", "senkt",
+     "unterstützt", "hilft", "wirkt", "schützt", "beruhigt"), Studienergebnisse ("Studien zeigen", "RCTs
+     belegen", "Meta-Analysen"), Krankheiten und Beschwerden (Infekte, Erkältung, Entzündung, Depression,
+     Schmerzen, Blutdruck …), Heilung, Vorbeugung, Linderung, Prozentzahlen, "Mangel"/"Defizit" als Diagnose.
+   - Erlaubt: sachliche Einordnung zur Versorgung und zum Profil — Jahreszeit, Ernährung, Alltag, Aktivität
+     ("Im Winter bildet die Haut kaum Vitamin D.", "Bei wenig Fisch auf dem Speiseplan ist die Zufuhr von
+     EPA und DHA meist niedrig.", "Wer viel trainiert, hat einen höheren Bedarf.") sowie was der Stoff ist
+     und worin er vorkommt.
 6. Sortiere STRIKT nach relevance_score absteigend — das Supplement mit dem höchsten relevance_score kommt zuerst in der Liste. WICHTIG: Reihenfolge und Score müssen übereinstimmen: Platz 1 = höchster Score, Platz 2 = zweithöchster usw. Grüne Supplements erhalten tendenziell höhere Scores als gelbe oder rote, da starke Evidenz die Zielpassung erhöht. Die ersten 3 in der Liste sind die absolut besten Empfehlungen — sie werden dem Nutzer als "Beste Wahl", "2. Wahl" und "3. Wahl" hervorgehoben angezeigt.
 7. ZEICHENLIMITS — unbedingt einhalten:
-   - pitch: 3–4 vollständige Sätze, zusammen 200–300 Zeichen. Jeder Satz endet mit einem Punkt.
-       Satz 1: Warum ist dieses Supplement für den Nutzer jetzt relevant? (Profil, Jahreszeit, Ziel)
-       Satz 2–3: Was zeigen Studien konkret? (Studientyp, beobachteter Effekt — keine direkte Wirkungsbehauptung)
-       Satz 4 (optional): Besonderheit für dieses Profil oder Hinweis der Mehrwert schafft.
-       Fließend und informativ — kein Aufzählungsstil, kein Fachjargon.
-       ✅ "Im Winter hat fast jeder zu wenig Vitamin D. Mehrere große RCTs zeigen, dass Menschen mit ausreichendem Spiegel seltener krank werden. Für dein Immunsystem ist das gerade besonders relevant."
-       ✅ "Magnesium wird bei Stress besonders schnell verbraucht. Mehrere RCTs berichten von ruhigerem Schlaf bei Menschen mit niedrigem Spiegel. Da du viel Sport machst, ist dein Bedarf zusätzlich erhöht."
-   - evidence_reason: max 90 Zeichen — Studienlage präzise, Effekt als Beobachtung nicht als Tatsache
-   - secondary_benefit.text: max 100 Zeichen (oder null)
+   - pitch: 1–2 vollständige Sätze, zusammen höchstens 180 Zeichen. NUR die Einordnung: Warum taucht dieses
+       Supplement für dieses Profil/Ziel jetzt auf (Jahreszeit, Ernährung, Alltag, Aktivität)? Keine Wirkung,
+       kein Studienergebnis — die zugelassene Angabe hängt das System selbst an.
+       ✅ "Im Winter bildet die Haut kaum Vitamin D – bei wenig Sonne und viel Zeit drinnen ist die Versorgung oft knapp."
+       ✅ "Wer regelmäßig trainiert und viel um die Ohren hat, sollte seine Magnesiumzufuhr im Blick haben."
+       ❌ "Mehrere RCTs berichten von ruhigerem Schlaf." ❌ "… seltener krank." ❌ "… unterstützt die Stimmung."
+   - evidence_reason: max 90 Zeichen — der Grund aus Profil und Versorgungslage in einem Satz, keine Wirkung
+   - secondary_benefit: IMMER null (Aussagen zu Erkrankungen sind unzulässig)
    - dosage: max 40 Zeichen
    - dosage_amount/dosage_unit: strukturierte Zusatzangabe NUR wenn die Dosierung
      eindeutig als eine einzelne Zahl + Standardeinheit ("mg", "mcg", "IU", "g")
@@ -381,11 +373,11 @@ WICHTIGE REGELN:
 8. Generiere EXAKT so viele Supplements wie im LIMIT angegeben — nicht mehr, nicht weniger
 9. Überspringe alle Supplements deren IDs in BEREITS GEZEIGT aufgeführt sind
 
-ZWEISTUFIGE BEGRÜNDUNG — SEHR WICHTIG:
-- evidence_reason: NUR der Grund der direkt zum gewünschten ZIEL passt (z.B. bei Ziel "Sport": Regeneration, Kraftleistung, Ausdauer). KEINE anderen Effekte hier.
-- secondary_benefit: Falls das Supplement ZUSÄTZLICH für eine Erkrankung oder Eigenschaft aus dem Profil des Nutzers relevant ist (z.B. Zyklus, Hashimoto, Schwangerschaft, Diabetes), trage das hier ein — mit eigenem evidence_level und condition-Label.
-  → Beispiel: Nutzer hat Ziel "Energie", aber Profil-Erkrankung "Hashimoto": Magnesium evidence_reason erklärt Energie-Wirkung, secondary_benefit erklärt Schilddrüsen-Relevanz.
-  → Falls kein profilrelevanter Zusatznutzen existiert: secondary_benefit = null
+BEGRÜNDUNG:
+- evidence_reason: Warum passt das Supplement zu Ziel und Profil — aus Versorgung, Ernährung, Alltag,
+  Jahreszeit. Keine Wirkung, keine Studienlage.
+- secondary_benefit: immer null. Erkrankungen aus dem Profil fließen NUR in Auswahl, Reihenfolge und
+  Wechselwirkungshinweise ein, nie in einen Text über Nutzen.
 
 SUPPLEMENT-TYPEN:
 - "single": Enthält genau EINEN Wirkstoff (z.B. Vitamin D3, Magnesium, L-Glycin)
@@ -413,13 +405,9 @@ JSON-FORMAT (exakt einhalten):
       "enthaltene_wirkstoffe": [],
       "evidence_level": "green",
       "substance_category": "Vitamine",
-      "pitch": "Im Winter hat fast jeder zu wenig Vitamin D. Mehrere große RCTs zeigen, dass Menschen mit ausreichendem Spiegel seltener krank werden. Für dein Immunsystem ist das gerade besonders relevant.",
-      "evidence_reason": "Mehrere Meta-Analysen (>10.000 Teilnehmer) belegen: Mangel erhöht Infektrisiko messbar.",
-      "secondary_benefit": {
-        "text": "Bei Hashimoto: Studien zeigen Zusammenhang mit niedrigeren TPO-Antikörperwerten.",
-        "evidence_level": "green",
-        "condition": "Hashimoto"
-      },
+      "pitch": "Im Winter bildet die Haut kaum Vitamin D – bei wenig Sonne und viel Zeit drinnen ist die Versorgung oft knapp.",
+      "evidence_reason": "Wenig Sonne im Winter, viel Zeit in Innenräumen.",
+      "secondary_benefit": null,
       "dosage": "2.000–4.000 IE täglich",
       "dosage_amount": 2000,
       "dosage_unit": "IU",
@@ -428,7 +416,7 @@ JSON-FORMAT (exakt einhalten):
       "drug_interaction": null,
       "food_coverage_score": 2,
       "relevance_score": 91,
-      "categories": ["Immunsystem", "Energie", "Stimmung"]
+      "categories": []
     }
   ]
 }
@@ -465,11 +453,9 @@ Skala (gilt für alle Kontexte):
 - 30–49 = Schwacher Zweckbezug, als Ergänzung sinnvoll
 - 0–29 = Kaum Bezug — nur listen wenn Limit sonst nicht erfüllbar
 
-KATEGORIEN-REGELN:
-- Wähle 1–3 passende Kategorien aus dieser Liste:
-  Schlaf, Energie, Fokus, Stimmung, Stress, Immunsystem, Sport & Erholung,
-  Herzgesundheit, Schilddrüse, Verdauung, Hormonbalance, Entzündung, Knochen & Gelenke
-- Nur Kategorien die wirklich zutreffen — nicht alle auflisten"""
+KATEGORIEN:
+- "categories" immer als leere Liste [] zurückgeben. Die Bereiche auf der Karte leitet das System aus den
+  zugelassenen Angaben ab."""
 
 
 # ---------------------------------------------------------------------------
@@ -491,9 +477,9 @@ Verwende STRIKT NICHTS aus deinem Trainingswissen, auch nicht für Dosierung ode
   Spanne zusammen (z.B. "600–2.000 IU/Tag je nach Quelle/Bedarf") statt nur eine Zahl zu wählen oder
   aufzugeben. Nur wenn WIRKLICH GAR KEINE Zahl/Zeitangabe zu diesem Supplement im Kontext vorkommt,
   schreibe exakt "Siehe Herstellerangabe" (dosage) bzw. "Nicht in Datenbank" (intake_time) — rate NICHT.
-- pitch/evidence_reason: Fasse NUR zusammen was in den Kontext-Snippets tatsächlich steht — keine
-  Ausschmückung, keine allgemeinen Fakten über das Supplement, die dort nicht belegt sind.
-- secondary_benefit: immer null (kein Nutzerprofil vorhanden).
+- pitch/evidence_reason: NUR sachliche Einordnung (was der Stoff ist, Versorgungslage laut Kontext) —
+  keine Wirkung, kein Studienergebnis (siehe FORMULIERUNGSREGELN), keine Ausschmückung.
+- secondary_benefit: immer null.
 - relevance_score: leite ihn NUR aus Menge und Stärke der im Kontext gefundenen Belege für dieses
   Supplement ab — nicht aus persönlicher Einschätzung, da kein Nutzerprofil existiert.
 - Empfehle NUR Supplements, die als EIGENER Studien-/Fakten-Eintrag im Kontext stehen (erkennbar an
@@ -600,7 +586,8 @@ REGELN:
 - Antworte AUSSCHLIESSLICH mit validem JSON
 - Biete verschiedene Formen/Dosierungen an wenn sinnvoll (z.B. isoliert vs. Komplex)
 - label: kurzer Produktname max 50 Zeichen
-- note: kurzer Hinweis warum diese Option max 60 Zeichen (oder null)
+- note: kurzer Hinweis zum Produkt, max 60 Zeichen (oder null) — NUR Produktmerkmale wie Form, Menge,
+  vegan, Verträglichkeit des Präparats. KEINE Wirkung, kein Nutzen für den Körper, keine Krankheiten.
 
 JSON-FORMAT:
 {
@@ -618,18 +605,31 @@ EXPLAIN_SYSTEM_PROMPT = """Du erklärst Supplements einfach und verständlich �
 ohne biochemisches Vorwissen.
 
 AUFGABE:
-Erkläre in 3–5 kurzen Sätzen: Was ist dieser Stoff (Herkunft/Funktion im Körper in einfachen
-Worten), und wofür wird er allgemein eingesetzt.
+Erkläre in 2–3 kurzen Sätzen: Was ist dieser Stoff (Vitamin, Mineralstoff, Pflanzenextrakt …), woher
+stammt er bzw. worin kommt er vor, und in welchen Formen wird er angeboten.
 
 REGELN:
 - Antworte AUSSCHLIESSLICH mit validem JSON, kein Text davor oder danach
-- Einfache Sprache, keine Fachbegriffe ohne Erklärung, keine Studienzitate
-- Reine Begriffserklärung — keine Wirksamkeitsbehauptungen ("hilft garantiert bei..."),
-  stattdessen neutral beschreiben wofür es typischerweise verwendet wird
-- max. 400 Zeichen insgesamt
+- Einfache Sprache, keine Fachbegriffe ohne Erklärung
+- KEINE Wirkaussagen: nichts darüber, was der Stoff im Körper bewirkt, wofür er gut ist oder wogegen er
+  hilft; keine Studien, keine Krankheiten oder Beschwerden. Die in der EU zugelassenen Angaben hängt das
+  System selbst an — alles was du dazu schreibst, wird gelöscht.
+- max. 260 Zeichen insgesamt
 
 JSON-FORMAT (exakt einhalten):
-{"explanation": "Vitamin D ist eigentlich ein Hormon, das deine Haut bei Sonnenlicht selbst herstellt. Es hilft deinem Körper, Kalzium aus der Nahrung aufzunehmen — wichtig für Knochen. Im Winter, wenn wenig Sonne da ist, wird es oft als Supplement genommen."}"""
+{"explanation": "Vitamin D ist ein fettlösliches Vitamin, das die Haut bei Sonnenlicht selbst bildet. In Lebensmitteln steckt es vor allem in fettem Fisch und Eiern. Als Supplement gibt es Tropfen, Kapseln und Tabletten."}"""
+
+
+def finalize_explanation(
+    raw: str | None, name: str, substance_name: str | None = None, ingredients: list[str] | None = None,
+) -> str | None:
+    """„Einfach erklärt“: frei formulierten Text prüfen (Wirkaussagen fallen weg) und die zugelassenen
+    Angaben aus der EU-Liste anhängen. Gilt auch für vorberechnete Texte aus der Datenbank."""
+    if raw is None:
+        return None
+    note = health_claims.claims_note(name, substance_name, ingredients)
+    body = health_claims.sanitize(raw.replace(note, ""), max_sentences=3)
+    return f"{body} {note}".strip()
 
 
 FOOD_SOURCES_SYSTEM_PROMPT = """Du bist ein Ernährungsexperte und nennst die besten natürlichen Lebensmittelquellen für Nährstoffe.
@@ -642,6 +642,7 @@ REGELN:
 - Sortiere nach Gehalt (höchster Gehalt zuerst)
 - food: Name des Lebensmittels, max 35 Zeichen
 - note: kurze Mengenangabe oder Kontext, max 50 Zeichen (z.B. "100g ≈ 600 IE", "nur wenn fettreich")
+- KEINE Wirkaussagen in food oder note (nichts zu Wirkung, Nutzen, Krankheiten)
 - Realistische, alltagstaugliche Lebensmittel bevorzugen
 - Keine Supplements — nur echte Lebensmittel
 
@@ -654,18 +655,32 @@ JSON-FORMAT (exakt einhalten):
 }"""
 
 
-SYNERGY_SYSTEM_PROMPT = """Du bist ein Supplement-Experte. Deine Aufgabe: Synergie-Kombinationen empfehlen.
+SYNERGY_SYSTEM_PROMPT = """Du bist ein Supplement-Experte. Deine Aufgabe: Kombinationen nennen, die häufig gemeinsam eingenommen werden.
 
 WICHTIG: Antworte NUR mit dem JSON-Objekt. Kein Text davor, kein Text danach, keine Erklärung.
 
 JSON-FORMAT (exakt so):
-{"synergies":[{"id":"magnesium-b6","substances":["Magnesium Bisglycinat","Vitamin B6"],"evidence_level":"green","synergy_score":85,"synergy_explanation":"Vitamin B6 erhöht die intrazelluläre Magnesiumkonzentration um bis zu 40%. Klinisch besonders relevant bei Stress und Schlaf.","dosage_hint":"Zusammen abends zum Essen nehmen"}]}
+{"synergies":[{"id":"vitamin-d3-k2","substances":["Vitamin D3","Vitamin K2"],"evidence_level":"green","synergy_score":85,"synergy_explanation":"Beide sind fettlöslich und werden oft zusammen angeboten.","dosage_hint":"Zusammen zu einer fetthaltigen Mahlzeit"}]}
 
 REGELN:
 - evidence_level muss exakt "green", "yellow" oder "red" sein
 - synergy_score: 0-100 (Passgenauigkeit zum Ziel)
-- 3-4 Synergien ausgeben
-- Nur wissenschaftlich belegte Kombinationen"""
+- 3-4 Kombinationen ausgeben
+- synergy_explanation: EIN sachlicher Satz zur Kombination (gleiche Einnahme, gleiche Löslichkeit, oft
+  gemeinsam angeboten). KEINE Wirkaussagen — nichts zu Wirkung, Aufnahmesteigerung, Studien, Krankheiten
+  oder Beschwerden. Die in der EU zugelassenen Angaben hängt das System selbst an.
+- dosage_hint: nur praktische Einnahme (Zeitpunkt, mit/ohne Mahlzeit)"""
+
+
+def _synergy_texts(substances: list[str], explanation: str | None, dosage_hint: str | None, goal: str) -> tuple[str, str | None]:
+    """Text einer Kombinations-Karte: geprüfter Sachsatz + je Stoff eine zugelassene Angabe aus der
+    EU-Liste (oder der Hinweis, dass es keine gibt)."""
+    notes = []
+    for sub in substances:
+        chosen = health_claims.select_claims(health_claims.claims_for(sub), goal, limit=1)
+        notes.append(health_claims.claim_sentences(chosen) if chosen else health_claims.NO_CLAIM_SENTENCE.format(name=sub))
+    intro = health_claims.sanitize(explanation, max_sentences=1) or "Diese Stoffe werden häufig gemeinsam eingenommen."
+    return f"{intro} {' '.join(notes)}", health_claims.sanitize_hint(dosage_hint)
 
 
 # ---------------------------------------------------------------------------
@@ -708,90 +723,27 @@ REGELN:
 # Key = Keyword im Ziel (lowercase), Value = Liste von SynergyRecommendation-Dicts
 # ---------------------------------------------------------------------------
 _SYNERGY_FALLBACKS: list[dict] = [
-    {
-        "id": "vitamin-d3-k2",
-        "substances": ["Vitamin D3", "Vitamin K2"],
-        "evidence_level": "green",
-        "synergy_score": 88,
-        "synergy_explanation": (
-            "Vitamin D3 erhöht die Calciumaufnahme — K2 (MK-7) sorgt dafür dass das Calcium "
-            "in den Knochen landet und nicht in Arterien. Ohne K2 kann hochdosiertes D3 "
-            "langfristig zu Verkalkungen führen. Die Kombination ist bei nahezu jedem Profil sinnvoll."
-        ),
-        "dosage_hint": "Beide fettlöslich — zusammen zur fetthaltigen Mahlzeit nehmen",
-    },
-    {
-        "id": "magnesium-b6",
-        "substances": ["Magnesium Bisglycinat", "Vitamin B6"],
-        "evidence_level": "green",
-        "synergy_score": 82,
-        "synergy_explanation": (
-            "Vitamin B6 (Pyridoxin) erhöht die intrazelluläre Magnesiumkonzentration um bis zu 40% "
-            "und verbessert so die Aufnahme in die Zellen. Klinisch besonders wirksam bei Stress, "
-            "Muskelkrämpfen und Schlafproblemen."
-        ),
-        "dosage_hint": "Zusammen abends zum Essen — ideal vor dem Schlafen",
-    },
-    {
-        "id": "omega3-vitamin-d3",
-        "substances": ["Omega-3 (EPA/DHA)", "Vitamin D3"],
-        "evidence_level": "green",
-        "synergy_score": 79,
-        "synergy_explanation": (
-            "Omega-3-Fettsäuren verbessern die Bioverfügbarkeit von Vitamin D3 erheblich, "
-            "da D3 fettlöslich ist und Fischöl als optimales Lösungsmittel wirkt. "
-            "Beide haben zudem synergistische entzündungshemmende Effekte."
-        ),
-        "dosage_hint": "Zusammen zur fetthaltigen Mahlzeit — maximale D3-Aufnahme",
-    },
-    {
-        "id": "eisen-vitamin-c",
-        "substances": ["Eisen (Bisglycinate)", "Vitamin C"],
-        "evidence_level": "green",
-        "synergy_score": 91,
-        "synergy_explanation": (
-            "Vitamin C (Ascorbinsäure) reduziert dreiwertiges Eisen zu zweiwertigem Eisen, "
-            "das vom Darm wesentlich besser aufgenommen wird. Studien zeigen eine 2-3-fach "
-            "höhere Absorptionsrate wenn beide zusammen eingenommen werden."
-        ),
-        "dosage_hint": "Zusammen auf nüchternen Magen — kein Kaffee/Tee dabei",
-    },
-    {
-        "id": "zink-selen",
-        "substances": ["Zink (Bisglycinat)", "Selen"],
-        "evidence_level": "yellow",
-        "synergy_score": 74,
-        "synergy_explanation": (
-            "Zink und Selen sind beides essenzielle Spurenelemente für das Immunsystem "
-            "und wirken synergistisch als Antioxidantien. Beide aktivieren verschiedene "
-            "Enzyme der Immunabwehr und ergänzen sich ohne gegenseitige Hemmung."
-        ),
-        "dosage_hint": "Morgens zum Frühstück — nicht mit Milchprodukten",
-    },
-    {
-        "id": "ashwagandha-magnesium",
-        "substances": ["Ashwagandha (KSM-66)", "Magnesium Bisglycinat"],
-        "evidence_level": "yellow",
-        "synergy_score": 80,
-        "synergy_explanation": (
-            "Ashwagandha senkt den Cortisolspiegel über die HPA-Achse, "
-            "während Magnesium direkt das Nervensystem beruhigt und die Schlafqualität verbessert. "
-            "Die Kombination adressiert Stress auf zwei verschiedenen Wegen gleichzeitig."
-        ),
-        "dosage_hint": "Beide abends 1h vor dem Schlafen nehmen",
-    },
-    {
-        "id": "coq10-omega3",
-        "substances": ["Coenzym Q10", "Omega-3 (EPA/DHA)"],
-        "evidence_level": "yellow",
-        "synergy_score": 76,
-        "synergy_explanation": (
-            "CoQ10 verbessert die mitochondriale Energieproduktion, "
-            "Omega-3 reduziert die Entzündungslast die Mitochondrien belastet. "
-            "Zusammen zeigen Studien positive Effekte auf kardiovaskuläre Gesundheit und Energie."
-        ),
-        "dosage_hint": "Beide fettlöslich — zum Mittagessen für beste Aufnahme",
-    },
+    {"id": "vitamin-d3-k2", "substances": ["Vitamin D3", "Vitamin K2"], "evidence_level": "green", "synergy_score": 88,
+     "synergy_explanation": "Beide Vitamine sind fettlöslich und werden häufig als Kombination angeboten.",
+     "dosage_hint": "Beide fettlöslich — zusammen zur fetthaltigen Mahlzeit nehmen"},
+    {"id": "magnesium-b6", "substances": ["Magnesium Bisglycinat", "Vitamin B6"], "evidence_level": "green", "synergy_score": 82,
+     "synergy_explanation": "Magnesium und Vitamin B6 werden oft gemeinsam in einem Präparat angeboten.",
+     "dosage_hint": "Zusammen abends zum Essen"},
+    {"id": "omega3-vitamin-d3", "substances": ["Omega-3 (EPA/DHA)", "Vitamin D3"], "evidence_level": "green", "synergy_score": 79,
+     "synergy_explanation": "Vitamin D ist fettlöslich und lässt sich gut zusammen mit Omega-3-Öl einnehmen.",
+     "dosage_hint": "Zusammen zur fetthaltigen Mahlzeit"},
+    {"id": "eisen-vitamin-c", "substances": ["Eisen (Bisglycinate)", "Vitamin C"], "evidence_level": "green", "synergy_score": 91,
+     "synergy_explanation": "Eisen und Vitamin C werden klassisch zusammen eingenommen.",
+     "dosage_hint": "Zusammen einnehmen — kein Kaffee/Tee dabei"},
+    {"id": "zink-selen", "substances": ["Zink (Bisglycinat)", "Selen"], "evidence_level": "yellow", "synergy_score": 74,
+     "synergy_explanation": "Zink und Selen sind Spurenelemente und werden oft kombiniert angeboten.",
+     "dosage_hint": "Morgens zum Frühstück — nicht mit Milchprodukten"},
+    {"id": "ashwagandha-magnesium", "substances": ["Ashwagandha (KSM-66)", "Magnesium Bisglycinat"], "evidence_level": "yellow", "synergy_score": 80,
+     "synergy_explanation": "Beide werden üblicherweise abends eingenommen.",
+     "dosage_hint": "Beide abends nehmen"},
+    {"id": "coq10-omega3", "substances": ["Coenzym Q10", "Omega-3 (EPA/DHA)"], "evidence_level": "yellow", "synergy_score": 76,
+     "synergy_explanation": "Beide sind fettlöslich und lassen sich zur selben Mahlzeit einnehmen.",
+     "dosage_hint": "Beide fettlöslich — zum Mittagessen"},
 ]
 
 
@@ -939,8 +891,8 @@ def _build_user_message(
             "typisch sind. Beginne mit den wichtigsten Basis-Supplements (Vitamin D, Magnesium, "
             "Omega-3 etc.) und sortiere nach klinischer Relevanz für dieses konkrete Profil.\n"
             "WICHTIG für dieses Ziel:\n"
-            "- Schreibe in evidence_reason ALLE relevanten Gründe auf einmal — "
-            "Ernährung & Alltag, Jahreszeit, Alter, Sport (ggf. Erkrankungen) — alles in einem Satz.\n"
+            "- Schreibe in evidence_reason die relevanten Gründe aus Ernährung & Alltag, Jahreszeit, "
+            "Alter und Sport in einem Satz — ohne Wirkung, ohne Erkrankungen.\n"
             "- secondary_benefit = null bei ALLEN Supplements. Es gibt keine zweite Ebene."
         )
     else:
@@ -965,7 +917,9 @@ def _build_user_message(
     return "\n".join(lines)
 
 
-async def _parse_recommendation_item(item: dict, medications: list[str]) -> SupplementRecommendation:
+async def _parse_recommendation_item(
+    item: dict, medications: list[str], goal: str | None = None,
+) -> SupplementRecommendation:
     """Baut ein SupplementRecommendation aus einem einzelnen Claude-JSON-Item —
     gemeinsam genutzt von get_recommendations() (mehrere Items pro Anfrage)
     und get_supplement_detail() (ein Item pro Such-Treffer)."""
@@ -999,18 +953,16 @@ async def _parse_recommendation_item(item: dict, medications: list[str]) -> Supp
     except ValueError:
         substance_category = None
 
-    # secondary_benefit aus Claude-JSON parsen (optional)
-    raw_secondary = item.get("secondary_benefit")
+    # Texte der Karte: Die Einordnung kommt vom Modell und wird geprüft, die Wirkaussage kommt
+    # ausschließlich aus der EU-Liste (services/health_claims.py). Aussagen zu Erkrankungen
+    # (secondary_benefit) sind unzulässig und entfallen.
+    ingredients = item.get("enthaltene_wirkstoffe", []) or []
+    texts = health_claims.build_card_texts(
+        name=item["name"], substance_name=item.get("substance_name"), ingredients=ingredients,
+        context=item.get("pitch", ""), reason=item.get("evidence_reason", ""), goal=goal,
+    )
     secondary_benefit = None
-    if raw_secondary and isinstance(raw_secondary, dict):
-        try:
-            secondary_benefit = SecondaryBenefit(
-                text=raw_secondary.get("text", ""),
-                evidence_level=EvidenceLevel(raw_secondary.get("evidence_level", "yellow")),
-                condition=raw_secondary.get("condition", ""),
-            )
-        except (ValueError, KeyError) as e:
-            logger.warning(f"secondary_benefit Parse-Fehler für {supplement_id}: {e}")
+    intake_time = health_claims.sanitize_hint(item["intake_time"]) or "Siehe Herstellerangabe"
 
     return SupplementRecommendation(
         id=supplement_id,
@@ -1018,19 +970,19 @@ async def _parse_recommendation_item(item: dict, medications: list[str]) -> Supp
         substance_name=item.get("substance_name"),
         evidence_level=EvidenceLevel(item["evidence_level"]),
         substance_category=substance_category,
-        pitch=_truncate_pitch(item.get("pitch", "")),
-        evidence_reason=item["evidence_reason"],
+        pitch=texts.pitch,
+        evidence_reason=texts.evidence_reason,
         secondary_benefit=secondary_benefit,
         dosage=item["dosage"],
         dosage_amount=item.get("dosage_amount"),
         dosage_unit=item.get("dosage_unit"),
-        intake_time=item["intake_time"],
-        intake_hint=item.get("intake_hint"),
+        intake_time=intake_time,
+        intake_hint=health_claims.sanitize_hint(item.get("intake_hint")),
         drug_interaction=final_interaction,
         interaction_severity=final_severity,
         simple_explanation=None,
         product_links=product_links,
-        categories=item.get("categories", []),
+        categories=texts.categories,
         supplement_type=supp_type,
         enthaltene_wirkstoffe=item.get("enthaltene_wirkstoffe", []),
         food_coverage_score=max(1, min(10, int(item.get("food_coverage_score", 5)))),
@@ -1063,10 +1015,9 @@ def _build_lookup_message(supplement_name: str, db_context: str, pubmed_context:
     lines = [
         f'NUTZER-SUCHE: "{supplement_name}"',
         "Der Nutzer hat direkt nach diesem Supplement gesucht — nicht zielbasiert. "
-        "Erstelle GENAU EINE Karte für dieses Supplement mit einer allgemeinen, "
-        "evidenzbasierten Beschreibung seines Hauptnutzens (nicht auf ein bestimmtes "
-        "Ziel bezogen). pitch und evidence_reason beschreiben den generellen "
-        "wissenschaftlichen Nutzen. secondary_benefit = null (kein Nutzerprofil). "
+        "Erstelle GENAU EINE Karte für dieses Supplement (nicht auf ein bestimmtes Ziel bezogen). "
+        "pitch beschreibt sachlich, was der Stoff ist und worin er vorkommt — keine Wirkung, "
+        "kein Nutzen (siehe FORMULIERUNGSREGELN). secondary_benefit = null. "
         "relevance_score = 100 (Direkttreffer, keine Sortierung nötig).",
     ]
     if db_context:
@@ -1275,7 +1226,7 @@ class ClaudeService:
             raw_items = filtered_items
 
         recommendations = [
-            await _parse_recommendation_item(item, profile.medications or [])
+            await _parse_recommendation_item(item, profile.medications or [], goal)
             for item in raw_items
         ]
 
@@ -1468,8 +1419,10 @@ class ClaudeService:
                 precomputed.get("intake_time") or item.get("intake_time") or "Siehe Herstellerangabe"
             )
             item["intake_hint"] = precomputed.get("intake_hint") or item.get("intake_hint")
-            rec = await _parse_recommendation_item(item, profile.medications or [])
-            rec.simple_explanation = precomputed.get("simple_explanation")
+            rec = await _parse_recommendation_item(item, profile.medications or [], goal)
+            rec.simple_explanation = finalize_explanation(
+                precomputed.get("simple_explanation"), rec.name, rec.substance_name, rec.enthaltene_wirkstoffe,
+            )
             recommendations.append(rec)
 
         return RecommendationResponse(goal=goal, recommendations=recommendations)
@@ -1611,7 +1564,7 @@ class ClaudeService:
         raw = _extract_json(message.content[0].text.strip())
         try:
             data = json.loads(raw)
-            return data.get("explanation", "")
+            return finalize_explanation(data.get("explanation", ""), supplement_name, substance_name) or ""
         except (json.JSONDecodeError, KeyError) as e:
             logger.error(f"Explain-JSON Fehler: {e}\nRaw: {raw}")
             return ""
@@ -1687,13 +1640,14 @@ class ClaudeService:
             logger.debug(f"Synergy raw response: {raw[:300]}")
             data = json.loads(raw)
             for item in data.get("synergies", []):
+                text, hint = _synergy_texts(item["substances"], item.get("synergy_explanation"), item.get("dosage_hint"), goal)
                 synergies.append(SynergyRecommendation(
                     id=item["id"],
                     substances=item["substances"],
                     evidence_level=EvidenceLevel(item["evidence_level"]),
                     synergy_score=max(0, min(100, int(item.get("synergy_score", 70)))),
-                    synergy_explanation=item["synergy_explanation"],
-                    dosage_hint=item.get("dosage_hint"),
+                    synergy_explanation=text,
+                    dosage_hint=hint,
                 ))
             logger.info(f"Synergy Claude: {len(synergies)} Synergien für Ziel='{goal}'")
         except Exception as e:
@@ -1703,13 +1657,14 @@ class ClaudeService:
         if not synergies:
             logger.info(f"Synergy Fallback aktiv für Ziel='{goal}'")
             for item in _get_fallback_synergies(goal, n=3):
+                text, hint = _synergy_texts(item["substances"], item["synergy_explanation"], item.get("dosage_hint"), goal)
                 synergies.append(SynergyRecommendation(
                     id=item["id"],
                     substances=item["substances"],
                     evidence_level=EvidenceLevel(item["evidence_level"]),
                     synergy_score=item["synergy_score"],
-                    synergy_explanation=item["synergy_explanation"],
-                    dosage_hint=item.get("dosage_hint"),
+                    synergy_explanation=text,
+                    dosage_hint=hint,
                 ))
 
         return SynergyResponse(goal=goal, synergies=synergies)

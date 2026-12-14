@@ -1388,44 +1388,23 @@ class _SecondaryBenefitBlock extends StatelessWidget {
 // --- Kategorie-Tag mit Sprechblasen-Tooltip ---
 
 /// Kurze Erklärungen pro Kategorie-Schlüsselwort (lowercase-Matching).
-const _kCategoryExplanations = <String, String>{
-  'schlaf': 'Fördert das Einschlafen und die Schlafqualität durch Einfluss auf Melatonin und das Nervensystem.',
-  'entspannung': 'Unterstützt das parasympathische Nervensystem und hilft, körperliche Anspannung zu lösen.',
-  'regeneration': 'Hilft dem Körper, sich nach körperlicher Belastung schneller zu erholen.',
-  'sport': 'Unterstützt Muskelaufbau, Ausdauer oder die Erholung bei regelmäßigem Training.',
-  'energie': 'Beteiligt an der zellulären Energieproduktion (ATP) in den Mitochondrien.',
-  'fokus': 'Kann kognitive Leistung, Konzentration und mentale Klarheit verbessern.',
-  'konzentration': 'Unterstützt die Aufmerksamkeit und kognitive Ausdauer über längere Zeiträume.',
-  'immunsystem': 'Stärkt die körpereigene Abwehr und kann die Häufigkeit von Infekten senken.',
-  'abwehr': 'Aktiviert Immunzellen und unterstützt die erste Abwehrlinie des Körpers.',
-  'verdauung': 'Verbessert die Darmflora und fördert eine gesunde Verdauungsfunktion.',
-  'darm': 'Unterstützt die Balance der Darmbakterien und die Darmschleimhaut.',
-  'gelenke': 'Schützt Gelenkknorpel und kann Entzündungsprozesse im Bewegungsapparat dämpfen.',
-  'knochen': 'Wichtig für die Mineralisation und den Erhalt der Knochendichte.',
-  'stress': 'Moduliert die Stressreaktion (HPA-Achse) und kann Cortisolspiegel senken.',
-  'stimmung': 'Beeinflusst Neurotransmitter wie Serotonin oder Dopamin, die die Stimmung regulieren.',
-  'schilddrüse': 'Essenziell für die Produktion der Schilddrüsenhormone T3 und T4.',
-  'hormon': 'Beteiligt an der Synthese oder Regulation körpereigener Hormone.',
-  'antioxidantien': 'Neutralisiert freie Radikale und schützt Zellen vor oxidativem Stress.',
-  'kreislauf': 'Unterstützt die Herzgesundheit und einen gesunden Blutdruck.',
-  'gehirn': 'Fördert die zerebrale Durchblutung und den Neurotransmitter-Stoffwechsel.',
-  'muskel': 'Unterstützt Muskelproteinsynthese und vermindert trainingsbedingten Muskelabbau.',
-  'entzündung': 'Hemmt entzündliche Signalwege (z.B. NF-kB) im Körper.',
-  'basis': 'Deckt grundlegende Mikronährstoffbedarfe ab, die über die Ernährung oft nicht erreicht werden.',
-  'vitamin': 'Wichtiger Mikronährstoff der an zahlreichen Stoffwechselprozessen beteiligt ist.',
-  'mineral': 'Essenzieller Mineralstoff der als Cofaktor in vielen enzymatischen Reaktionen wirkt.',
+// Bereiche, die das Backend aus den in der EU zugelassenen gesundheitsbezogenen Angaben ableitet
+// (backend/services/health_claims.py). Für andere Bezeichnungen (z. B. ältere Stack-Einträge)
+// wird keine Wirkaussage gemacht.
+const _kClaimAreas = <String>{
+  'müdigkeit', 'immunsystem', 'schlaf', 'jetlag', 'energie', 'nervensystem', 'psyche', 'gehirn',
+  'sehkraft', 'knochen', 'zähne', 'leistung', 'muskeln', 'herz', 'blutdruck', 'blutfette',
+  'blutzucker', 'blut', 'haut', 'haare', 'nägel', 'zellschutz', 'schilddrüse', 'hormone',
+  'fruchtbarkeit', 'schwangerschaft', 'verdauung', 'stoffwechsel', 'körperfunktion',
 };
 
 String _bubbleText(String label) {
-  final key = _kCategoryExplanations.keys.firstWhere(
-    (k) => label.toLowerCase().contains(k),
-    orElse: () => '',
-  );
-  if (key.isEmpty) {
-    return 'Dieses Supplement kann bei "$label" unterstützen — '
-        'basierend auf der aktuellen Studienlage.';
+  if (_kClaimAreas.contains(label.toLowerCase().trim())) {
+    return 'Für diesen Bereich gibt es eine in der EU zugelassene gesundheitsbezogene Angabe '
+        '(Verordnung (EU) Nr. 432/2012). Den genauen Wortlaut findest du im Text der Karte.';
   }
-  return _kCategoryExplanations[key]!;
+  return 'Themenbereich, unter dem dieses Supplement in deiner Auswahl steht. '
+      'Damit ist keine Aussage über eine Wirkung verbunden.';
 }
 
 class _CategoryTag extends StatefulWidget {
@@ -1552,7 +1531,7 @@ class _TagBubbleOverlay extends StatelessWidget {
   String get _evidenceLabel => switch (evidenceLevel) {
         EvidenceLevel.green => 'Evidenzbasiert',
         EvidenceLevel.yellow => 'Hinweise vorhanden',
-        EvidenceLevel.red => 'Nicht belegt',
+        EvidenceLevel.red => 'Experimentell',
       };
 
   @override
@@ -1781,7 +1760,7 @@ class _CommunityRow extends StatelessWidget {
             ),
             const SizedBox(width: 4),
             Text(
-              'gut gewirkt',
+              'mit Verbesserung',
               style: TextStyle(
                 fontSize: 12,
                 color: AppColors.textSecondary,
